@@ -35,8 +35,8 @@ async function readStories(root: string): Promise<Story[]> {
   const textFiles = entries.filter((entry) => entry.name.endsWith(".txt"));
   // UTF-8 byte order matches Unicode code point order, including supplementary characters.
   textFiles.sort((a, b) => Buffer.compare(
-    Buffer.from(a.name.slice(0, -4)),
     Buffer.from(b.name.slice(0, -4)),
+    Buffer.from(a.name.slice(0, -4)),
   ));
 
   const stories: Story[] = [];
