@@ -1,0 +1,31 @@
+{
+  "name": "dream",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24.12.0"
+  },
+  "scripts": {
+    "build": "node scripts/site.ts build",
+    "dev": "node scripts/site.ts dev",
+    "deploy": "node scripts/site.ts deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ot-builder/io-bin-sfnt": "1.8.1",
+    "get-east-asian-width": "1.7.0",
+    "opentype.js": "2.0.0",
+    "proper-lockfile": "4.1.2",
+    "unicode-case-folding": "2.1.0",
+    "wawoff2": "2.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/opentype.js": "1.3.10",
+    "@types/proper-lockfile": "4.1.4",
+    "@types/wawoff2": "1.0.2",
+    "typescript": "6.0.3",
+    "wrangler": "4.171.0"
+  }
+}

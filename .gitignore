@@ -1,0 +1,5 @@
+/.build-cache/
+/dist/
+/.venv/
+/.wrangler/
+/node_modules/
