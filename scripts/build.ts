@@ -13,6 +13,7 @@ const previousStoryLink = "上一篇";
 const nextStoryLink = "下一篇";
 const reservedTitles = new Set(["index", "404", "_assets", "cdn-cgi"]);
 const utf8 = new TextDecoder("utf-8", { fatal: true });
+const sentenceSegmenter = new Intl.Segmenter("zh-Hans", { granularity: "sentence" });
 
 interface Story {
   title: string;
@@ -94,6 +95,21 @@ function checkLines(font: GridFont, text: string, label: string): void {
   }
 }
 
+function firstSentence(text: string): string {
+  // Right-hand ASCII drawings follow a column gap or touch Chinese punctuation.
+  const asciiArt = /(?: {2,}|(?<=[，。！？；：、])) *(?=[./\\_|^=~(\['-])[ -~]*(?:[\\|^]|[-_.=~]{2})[ -~]*$/;
+  const prose = text.split("\n").map((line) => {
+    const trimmed = line.replace(asciiArt, "").trim();
+    return /^=== .+ ===$/.test(trimmed) ? "" : trimmed;
+  }).join("\n").trim();
+
+  const [paragraph] = prose.split("\n\n", 1);
+  // Chinese hard wraps don't add spaces; wraps between ASCII text do.
+  const unwrapped = paragraph.replace(/(?<=[!-~])\n(?=[!-~])/g, " ").replaceAll("\n", "");
+  const [sentence] = sentenceSegmenter.segment(unwrapped);
+  return sentence?.segment.trim() ?? "";
+}
+
 function escapeText(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
@@ -118,13 +134,14 @@ function renderIndex(intro: string, stories: Story[]): string {
   return content + links.join("\n");
 }
 
-function renderPage(title: string, content: string, fontUrl: string): string {
+function renderPage(title: string, description: string, content: string, fontUrl: string): string {
   // HTML consumes the first LF after <pre>; this extra one preserves the TXT's first line.
   return `<!doctype html>
 <html lang="zh-Hans">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="${escapeText(description).replaceAll('"', "&quot;")}">
 <title>${escapeText(title)}</title>
 <link rel="preload" href="${fontUrl}" as="font" type="font/woff2" crossorigin>
 <style>
@@ -184,7 +201,8 @@ export async function build(root: string, cache: string): Promise<void> {
   }
 
   const intro = await readText(root, "index.txt");
-  const siteTitle = intro.split("\n").map((line) => line.trim()).find(Boolean) ?? "/";
+  const [introTitle, ...introBody] = intro.trimStart().split("\n");
+  const siteTitle = introTitle.trim() || "/";
   const stories = await readStories(root);
   const font = await GridFont.load(cache);
   checkLines(font, intro, "index.txt");
@@ -211,8 +229,14 @@ export async function build(root: string, cache: string): Promise<void> {
     await mkdir(assets, { recursive: true });
     await writeFile(join(assets, fontName), fontData);
     await copyFile(join(root, "OFL"), join(assets, "OFL.txt"));
-    await writeFile(join(output, "index.html"), renderPage(siteTitle, renderIndex(intro, stories), fontUrl));
-    await writeFile(join(output, "404.html"), renderPage("404", `${notFound}\n<a href="/">${homeLink}</a>`, fontUrl));
+    await writeFile(
+      join(output, "index.html"),
+      renderPage(siteTitle, firstSentence(introBody.join("\n")), renderIndex(intro, stories), fontUrl),
+    );
+    await writeFile(
+      join(output, "404.html"),
+      renderPage("404", notFound, `${notFound}\n<a href="/">${homeLink}</a>`, fontUrl),
+    );
     for (const [index, { title, text }] of stories.entries()) {
       const links = [`<a href="/">${storyHomeLink}</a>`];
       const previous = stories[index - 1];
@@ -220,7 +244,7 @@ export async function build(root: string, cache: string): Promise<void> {
       if (previous) links.push(renderStoryLink(previous.title, previousStoryLink));
       if (next) links.push(renderStoryLink(next.title, nextStoryLink));
       const content = `${links.join(" ")}\n${escapeText(storyHeading(title))}\n\n${escapeText(text)}`;
-      await writeFile(join(output, `${title}.html`), renderPage(title, content, fontUrl));
+      await writeFile(join(output, `${title}.html`), renderPage(title, firstSentence(text), content, fontUrl));
     }
 
     const hasPrevious = Boolean(lstatSync(dist, { throwIfNoEntry: false }));
