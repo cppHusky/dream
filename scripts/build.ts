@@ -142,7 +142,7 @@ function renderPage(title: string, description: string, content: string, fontUrl
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="${escapeText(description).replaceAll('"', "&quot;")}">
-<title>${escapeText(title)}</title>
+<title>${escapeText(title)} - 朝哈夕拾</title>
 <link rel="preload" href="${fontUrl}" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face {
@@ -201,8 +201,7 @@ export async function build(root: string, cache: string): Promise<void> {
   }
 
   const intro = await readText(root, "index.txt");
-  const [introTitle, ...introBody] = intro.trimStart().split("\n");
-  const siteTitle = introTitle.trim() || "/";
+  const [, ...introBody] = intro.trimStart().split("\n");
   const stories = await readStories(root);
   const font = await GridFont.load(cache);
   checkLines(font, intro, "index.txt");
@@ -231,7 +230,7 @@ export async function build(root: string, cache: string): Promise<void> {
     await copyFile(join(root, "OFL"), join(assets, "OFL.txt"));
     await writeFile(
       join(output, "index.html"),
-      renderPage(siteTitle, firstSentence(introBody.join("\n")), renderIndex(intro, stories), fontUrl),
+      renderPage("首页", firstSentence(introBody.join("\n")), renderIndex(intro, stories), fontUrl),
     );
     await writeFile(
       join(output, "404.html"),
