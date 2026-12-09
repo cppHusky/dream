@@ -9,6 +9,8 @@ const maxColumns = 72;
 const notFound = "找不到这篇故事。";
 const homeLink = "返回目录";
 const storyHomeLink = "返回首页";
+const previousStoryLink = "上一篇";
+const nextStoryLink = "下一篇";
 const reservedTitles = new Set(["index", "404", "_assets", "cdn-cgi"]);
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 
@@ -96,17 +98,23 @@ function escapeText(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
+function renderStoryLink(title: string, label = title): string {
+  const href = encodeURIComponent(title).replace(/[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `<a href="/${href}">${escapeText(label)}</a>`;
+}
+
+function storyHeading(title: string): string {
+  return `【${title}】`;
+}
+
 function renderIndex(intro: string, stories: Story[]): string {
   let content = escapeText(intro);
   if (!stories.length) return content;
   if (intro && !intro.endsWith("\n\n")) content += intro.endsWith("\n") ? "\n" : "\n\n";
 
-  const links = stories.map(({ title }) => {
-    const href = encodeURIComponent(title).replace(/[!'()*]/g,
-      (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
-    );
-    return `<a href="/${href}">${escapeText(title)}</a>`;
-  });
+  const links = stories.map(({ title }) => renderStoryLink(title));
   return content + links.join("\n");
 }
 
@@ -181,11 +189,16 @@ export async function build(root: string, cache: string): Promise<void> {
   const font = await GridFont.load(cache);
   checkLines(font, intro, "index.txt");
   for (const { title, label, text } of stories) {
-    checkLines(font, title, `${label} (标题)`);
+    checkLines(font, storyHeading(title), `${label} (标题)`);
     checkLines(font, text, label);
   }
   checkLines(font, `${notFound}\n${homeLink}`, "404 文案");
-  if (stories.length) checkLines(font, storyHomeLink, "故事页返回链接");
+  if (stories.length) {
+    const navigation = stories.length > 1
+      ? `${storyHomeLink} ${previousStoryLink} ${nextStoryLink}`
+      : storyHomeLink;
+    checkLines(font, navigation, "故事页导航");
+  }
 
   const fontData = await font.toWoff2();
   const hash = createHash("sha256").update(fontData).digest("hex").slice(0, 16);
@@ -200,8 +213,13 @@ export async function build(root: string, cache: string): Promise<void> {
     await copyFile(join(root, "OFL"), join(assets, "OFL.txt"));
     await writeFile(join(output, "index.html"), renderPage(siteTitle, renderIndex(intro, stories), fontUrl));
     await writeFile(join(output, "404.html"), renderPage("404", `${notFound}\n<a href="/">${homeLink}</a>`, fontUrl));
-    for (const { title, text } of stories) {
-      const content = `<a href="/">${storyHomeLink}</a>\n\n${escapeText(text)}`;
+    for (const [index, { title, text }] of stories.entries()) {
+      const links = [`<a href="/">${storyHomeLink}</a>`];
+      const previous = stories[index - 1];
+      const next = stories[index + 1];
+      if (previous) links.push(renderStoryLink(previous.title, previousStoryLink));
+      if (next) links.push(renderStoryLink(next.title, nextStoryLink));
+      const content = `${links.join(" ")}\n${escapeText(storyHeading(title))}\n\n${escapeText(text)}`;
       await writeFile(join(output, `${title}.html`), renderPage(title, content, fontUrl));
     }
 
